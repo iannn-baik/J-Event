@@ -1,1 +1,1 @@
-tempat nyimpen poster
+Simpan poster dan gambar event di folder ini.

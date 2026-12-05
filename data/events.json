@@ -1,13 +1,50 @@
 [
     {
         "id": 1,
-        "nama": "cosplay anime",
-        "kategori": "Cosplay",
-        "tanggal": "2026-12-25",
-        "waktu": "12:00",
-        "lokasi": "Ciplaz",
-        "deskripsi": "",
+        "nama": "Lampung Matsuri",
+        "kategori": "Festival Jepang",
+        "tanggal": "2026-12-14",
+        "waktu": "16:00",
+        "lokasi": "Taman Budaya Lampung",
+        "deskripsi": "Festival musim panas ala Jepang: yukata, jajanan, dan pertunjukan taiko.",
         "status": "Mendatang",
-        "poster": "assets/images/poster_2b78d1fd3e7c41f4af75dc3e75da5588.jpg"
+        "poster": "",
+        "galeri": []
+    },
+    {
+        "id": 2,
+        "nama": "Cosplay Day Bandar Lampung",
+        "kategori": "Cosplay",
+        "tanggal": "2026-12-05",
+        "waktu": "10:00",
+        "lokasi": "Mall Boemi Kedaton",
+        "deskripsi": "Kompetisi dan parade cosplay terbesar tahun ini.",
+        "status": "Berlangsung",
+        "poster": "",
+        "galeri": []
+    },
+    {
+        "id": 4,
+        "nama": "Lomba Origami Pelajar",
+        "kategori": "Kompetisi",
+        "tanggal": "2027-01-19",
+        "waktu": "09:00",
+        "lokasi": "Perpustakaan Daerah Lampung",
+        "deskripsi": "Lomba melipat origami untuk pelajar SMP dan SMA.",
+        "status": "Mendatang",
+        "poster": "",
+        "galeri": []
+    },
+    {
+        "id": 5,
+        "nama": "Workshop Kaligrafi Shodo",
+        "kategori": "Budaya Jepang",
+        "tanggal": "2026-11-05",
+        "waktu": "14:00",
+        "lokasi": "Galeri Seni Lampung",
+        "deskripsi": "Belajar dasar kaligrafi Jepang bersama pengajar bersertifikat.",
+        "status": "Selesai",
+        "poster": "",
+        "galeri": []
     }
 ]
