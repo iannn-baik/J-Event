@@ -1,12 +1,13 @@
-"""Algoritma pencarian linear untuk data event."""
+"""Modul pencarian data event (linear search berdasarkan kata kunci)."""
 
-def search_events(records, keyword, fields=("nama", "kategori", "lokasi")):
-    """Mengembalikan event yang mengandung kata kunci pada field tertentu."""
-    keyword = str(keyword).casefold().strip()
+DEFAULT_FIELDS = ("nama", "kategori", "lokasi")
+
+
+def search_events(records, keyword, *fields):
+    """Mengembalikan event yang field-nya memuat kata kunci. `*fields` menentukan kolom yang dicari."""
+    fields = fields or DEFAULT_FIELDS
+    keyword = str(keyword).casefold().strip()  # sekali saja di luar loop (hasil refactoring)
     if not keyword:
         return list(records)
-    results = []
-    for record in records:
-        if any(keyword in str(record.get(field, "")).casefold() for field in fields):
-            results.append(record)
-    return results
+    return [row for row in records
+            if any(keyword in str(row.get(field, "")).casefold() for field in fields)]

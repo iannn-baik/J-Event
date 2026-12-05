@@ -1,1 +1,1 @@
-Simpan poster dan gambar event di folder ini.
+tempay=t nyimpen foto

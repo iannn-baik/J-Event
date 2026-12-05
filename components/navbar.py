@@ -7,7 +7,10 @@ MENU = [("Beranda", "home", "🏠"), ("Jelajahi Event", "explore", "🔎"),
 
 
 class Navbar(tk.Frame):
+    """Menu navigasi samping; `on_navigate(page)` dipanggil saat menu diklik."""
+
     def __init__(self, master, on_navigate):
+        """Bangun logo dan tombol menu."""
         super().__init__(master, bg=WHITE, width=220)
         self.pack_propagate(False)
         self.buttons, self.active = {}, None
@@ -29,11 +32,13 @@ class Navbar(tk.Frame):
         label(self, "© J-EVENT • LAMPUNG", 8, fg="#AAAAAA", bg=WHITE).pack(side="bottom", pady=18)
 
     def _paint(self, page, hover=False):
+        """Atur warna tombol menu sesuai kondisi aktif/hover."""
         on = page == self.active
         self.buttons[page].config(bg=PINK if on else ("#F5F0EC" if hover else WHITE),
                                   fg=RED if on else DARK, font=font(10, on))
 
     def set_active(self, page):
+        """Tandai menu yang sedang aktif."""
         old, self.active = self.active, page
         for p in (old, page):
             if p:

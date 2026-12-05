@@ -1,9 +1,10 @@
+
 """Tampilan utama aplikasi J-Event (Tkinter)."""
-import calendar, csv, json, shutil, uuid
-import tkinter as tk
-from datetime import date, timedelta
+import calendar, csv, shutil, uuid                 # kalender, ekspor CSV, salin gambar, nama file unik
+import tkinter as tk                               # GUI bawaan Python
+from datetime import date, timedelta               # tanggal hari ini & data contoh
 from pathlib import Path
-from tkinter import ttk, filedialog, messagebox
+from tkinter import ttk, filedialog, messagebox    # ttk: Treeview/Combobox; dialog file & pesan
 
 from components.event_card import EventCard
 from components.navbar import Navbar
@@ -11,7 +12,8 @@ from components.theme import (RED, DARK_RED, PINK, BG, WHITE, DARK, MUTED, LINE,
                               font, label, button, entry, badge, tanggal_id, is_image, poster_view)
 from models.admin import Admin
 from modules.event_manager import EventManager
-from modules.sorting import selection_sort
+from modules.sorting import merge_sort
+from modules.storage import Storage
 
 IMG_DIR = Path("assets/images")
 MAX_IMAGES = 5
@@ -45,12 +47,12 @@ def remove_poster(path):
 
 
 class JEventApp:
+    """Kelas antarmuka utama: menyusun halaman Beranda, Jelajahi, Kalender, dan Admin."""
+
     def __init__(self, root):
+        """Siapkan jendela, gaya, navigasi, lalu tampilkan Beranda."""
         self.root, self.manager, self.admin, self.logged_in = root, EventManager(), Admin(), False
-        try:
-            self.categories = json.loads(Path("data/kategori.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            self.categories = []
+        self.categories = Storage.read_json("data/kategori.json", [])  # with open() + try/except di Storage
         root.title("J-Event")
         root.geometry("1180x760")
         root.minsize(980, 620)
@@ -64,6 +66,7 @@ class JEventApp:
         self.show("home")
 
     def setup_style(self):
+        """Atur gaya ttk (Treeview, Scrollbar, Combobox) sesuai tema."""
         s = ttk.Style(self.root)
         s.theme_use("clam")
         s.configure("Treeview", rowheight=34, font=font(10), background=WHITE,
@@ -77,15 +80,18 @@ class JEventApp:
 
     # ---------- util ----------
     def clear(self):
+        """Kosongkan area konten."""
         for w in self.body.winfo_children():
             w.destroy()
 
     def show(self, page):
+        """Pindah halaman: bersihkan konten lalu panggil `<page>_page`."""
         self.clear()
         self.nav.set_active(page)
         getattr(self, f"{page}_page")()
 
     def header(self, title, sub=""):
+        """Judul halaman; mengembalikan frame agar tombol bisa ditambahkan di kanan."""
         bar = tk.Frame(self.body, bg=BG)
         bar.pack(fill="x", pady=(0, 16))
         box = tk.Frame(bar, bg=BG)
@@ -116,6 +122,7 @@ class JEventApp:
             label(inner, f"🎌\n{empty}", 12, fg=MUTED, justify="center").grid(row=0, column=0, columnspan=2, pady=50)
 
     def detail(self, event):
+        """Jendela detail event lengkap dengan galeri gambar."""
         win = tk.Toplevel(self.root, bg=WHITE)
         win.title(event["nama"])
         win.resizable(False, False)
@@ -126,6 +133,7 @@ class JEventApp:
         idx = [0]
 
         def show_image(step=0):
+            """Tampilkan gambar berikutnya/sebelumnya pada galeri."""
             if images:
                 idx[0] = (idx[0] + step) % len(images)
             for w in holder.winfo_children():
@@ -152,6 +160,7 @@ class JEventApp:
 
     # ---------- halaman ----------
     def home_page(self):
+        """Beranda: banner, statistik, dan event terdekat."""
         hero = tk.Frame(self.body, bg=RED)
         hero.pack(fill="x")
         text = tk.Frame(hero, bg=RED)
@@ -183,10 +192,11 @@ class JEventApp:
         label(self.body, "Event terdekat", 14, True).pack(anchor="w", pady=(0, 4))
         frame = tk.Frame(self.body, bg=BG)
         frame.pack(fill="both", expand=True)
-        soon = selection_sort(self.manager.get_all("Mendatang", "Berlangsung"), "tanggal")[:6]
+        soon = merge_sort(self.manager.get_all("Mendatang", "Berlangsung"), "tanggal")[:6]
         self.card_list(frame, soon, "Belum ada event mendatang.")
 
     def explore_page(self):
+        """Jelajahi: pencarian kata kunci, filter kategori/status, dan pengurutan."""
         self.header("Jelajahi Event", "Cari event Jepang yang sedang dan akan berlangsung")
         bar = tk.Frame(self.body, bg=WHITE, highlightbackground=LINE, highlightthickness=1, padx=14, pady=10)
         bar.pack(fill="x")
@@ -197,6 +207,9 @@ class JEventApp:
         category.set("Semua kategori")
         order = ttk.Combobox(bar, values=["tanggal", "nama"], state="readonly", width=9)
         order.set("tanggal")
+        descending = [False]
+        direction = button(bar, "↑", lambda: toggle_direction(), "soft", padx=8, pady=1)
+        direction.pack(side="right", padx=(6, 0))
         order.pack(side="right")
         label(bar, "Urutkan:", 9, fg=MUTED, bg=WHITE).pack(side="right", padx=8)
         category.pack(side="right", padx=10)
@@ -208,6 +221,7 @@ class JEventApp:
         result.pack(fill="both", expand=True)
 
         def refresh(*_):
+            """Terapkan pencarian, filter, dan urutan lalu gambar ulang hasil."""
             for w in result.winfo_children():
                 w.destroy()
             rows = self.manager.search(keyword.get())
@@ -216,9 +230,16 @@ class JEventApp:
             if status.get() != "Semua":
                 rows = [r for r in rows if r["status"] == status.get()]
             count.config(text=f"{len(rows)} event ditemukan")
-            self.card_list(result, selection_sort(rows, order.get()), "Tidak ada event yang cocok.")
+            self.card_list(result, merge_sort(rows, order.get(), descending[0]), "Tidak ada event yang cocok.")
+
+        def toggle_direction():
+            """Balik arah urutan naik/turun."""
+            descending[0] = not descending[0]
+            direction.config(text="↓" if descending[0] else "↑")
+            refresh()
 
         def draw_chips():
+            """Gambar tombol filter status."""
             for w in chips.winfo_children():
                 w.destroy()
             for name in ["Semua"] + STATUS:
@@ -226,6 +247,7 @@ class JEventApp:
                        padx=14, pady=4).pack(side="left", padx=(0, 6))
 
         def pick(name):
+            """Pilih filter status."""
             status.set(name)
             self.root.after_idle(lambda: (draw_chips(), refresh()))  # tunda: tombol menghancurkan dirinya sendiri
 
@@ -236,6 +258,7 @@ class JEventApp:
         refresh()
 
     def calendar_page(self, year=None, month=None):
+        """Kalender bulanan; tanggal yang memiliki event berwarna merah."""
         today = date.today()
         year, month = year or today.year, month or today.month
         prev_ym = (year - 1, 12) if month == 1 else (year, month - 1)
@@ -256,6 +279,7 @@ class JEventApp:
         day_box.pack(fill="both", expand=True, pady=(12, 0))
 
         def pick(key, rows):
+            """Tampilkan event pada tanggal yang diklik."""
             for w in day_box.winfo_children():
                 w.destroy()
             label(day_box, f"Event pada {tanggal_id(key)}", 12, True).pack(anchor="w")
@@ -279,10 +303,12 @@ class JEventApp:
                        "primary" if rows else "light", **kw).grid(row=r, column=c, sticky="ew", padx=3, pady=3)
 
     def show_calendar(self, year, month):
+        """Render ulang kalender untuk bulan tertentu."""
         self.clear()
         self.calendar_page(year, month)
 
     def admin_page(self):
+        """Admin: tabel data (cari, urut per kolom), tambah/ubah/hapus, ekspor CSV."""
         if not self.logged_in:
             return self.login_view()
         bar = self.header("Kelola Event", f"{len(self.manager.records)} event tersimpan")
@@ -305,8 +331,9 @@ class JEventApp:
         wrap = tk.Frame(self.body, bg=WHITE, highlightbackground=LINE, highlightthickness=1)
         wrap.pack(fill="both", expand=True)
         self.tree = ttk.Treeview(wrap, columns=list(cols), show="headings", selectmode="browse")
+        sort = {"key": "tanggal", "reverse": False}  # status pengurutan kolom saat ini
         for col, (title, width) in cols.items():
-            self.tree.heading(col, text=title)
+            self.tree.heading(col, text=title, command=(lambda c=col: sort_by(c)) if col != "gambar" else "")
             self.tree.column(col, width=width, anchor="center" if col in ("id", "gambar") else "w")
         scroll = ttk.Scrollbar(wrap, command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
@@ -315,16 +342,27 @@ class JEventApp:
         self.tree.bind("<Double-1>", lambda e: self.edit_selected())
 
         def fill(*_):
+            """Isi ulang tabel sesuai kata kunci dan urutan kolom."""
             for item in self.tree.get_children():
                 self.tree.delete(item)
-            for row in selection_sort(self.manager.search(query.get()), "tanggal"):
+            for col, (title, _) in cols.items():  # penanda arah urutan pada judul kolom
+                arrow = (" ▼" if sort["reverse"] else " ▲") if col == sort["key"] else ""
+                self.tree.heading(col, text=title + arrow)
+            for row in merge_sort(self.manager.search(query.get()), sort["key"], sort["reverse"]):
                 total = len(row.get("galeri", [])) + (1 if row.get("poster") else 0)
                 self.tree.insert("", "end", values=[row[c] for c in list(cols)[:-1]] + [f"🖼 {total}" if total else "-"])
+
+        def sort_by(col):
+            """Klik judul kolom: urutkan naik; klik lagi untuk membalik arah."""
+            sort["reverse"] = not sort["reverse"] if sort["key"] == col else False
+            sort["key"] = col
+            fill()
 
         query.trace_add("write", fill)
         fill()
 
     def export_csv(self):
+        """Ekspor seluruh data event ke file CSV (with open mode 'w')."""
         path = filedialog.asksaveasfilename(defaultextension=".csv", initialfile="event-j-event.csv",
                                             filetypes=[("File CSV", "*.csv")])
         if not path:
@@ -340,12 +378,14 @@ class JEventApp:
         messagebox.showinfo("Berhasil", f"{len(self.manager.records)} event diekspor ke:\n{path}")
 
     def load_samples(self):
+        """Isi data contoh agar aplikasi tidak kosong saat pertama dijalankan."""
         for nama, kategori, offset, waktu, lokasi, status, deskripsi in SAMPLES:
             self.manager.add(nama=nama, kategori=kategori, waktu=waktu, lokasi=lokasi, status=status,
                              deskripsi=deskripsi, tanggal=(date.today() + timedelta(days=offset)).isoformat())
         self.show("admin")
 
     def login_view(self):
+        """Form login admin."""
         box = tk.Frame(self.body, bg=WHITE, highlightbackground=LINE, highlightthickness=1, padx=44, pady=32)
         box.place(relx=0.5, rely=0.42, anchor="center")
         logo = tk.Canvas(box, width=70, height=70, bg=WHITE, highlightthickness=0)
@@ -360,6 +400,7 @@ class JEventApp:
             field.pack(pady=(2, 12), ipady=5)
 
         def login(_=None):
+            """Verifikasi kredensial lalu buka halaman admin."""
             if self.admin.authenticate(user.get(), pwd.get()):
                 self.logged_in = True
                 self.show("admin")
@@ -370,10 +411,12 @@ class JEventApp:
         button(box, "Masuk", login).pack(fill="x", pady=(4, 0))
 
     def logout(self):
+        """Keluar dari mode admin."""
         self.logged_in = False
         self.show("admin")
 
     def selected(self):
+        """Event yang dipilih pada tabel admin, atau None jika belum memilih."""
         sel = self.tree.selection()
         if not sel:
             messagebox.showinfo("Pilih event", "Pilih event pada tabel terlebih dahulu.")
@@ -382,18 +425,21 @@ class JEventApp:
         return next(r for r in self.manager.records if int(r["id"]) == event_id)
 
     def edit_selected(self):
+        """Buka form ubah untuk event terpilih."""
         if row := self.selected():
             self.event_form(row)
 
     def delete_selected(self):
+        """Hapus event terpilih beserta file gambarnya setelah konfirmasi."""
         if (row := self.selected()) and messagebox.askyesno("Hapus", f'Hapus "{row["nama"]}"?'):
             self.manager.delete(row["id"])
             for path in [row.get("poster")] + row.get("galeri", []):
                 remove_poster(path)
             self.show("admin")
 
-    # ---------- form tambah/edit + galeri gambar ----------
+    # ---------- form tambah/edit + upload gambar ----------
     def event_form(self, old=None):
+        """Form tambah/ubah event, termasuk pengelolaan galeri gambar."""
         old = old or {}
         win = tk.Toplevel(self.root, bg=WHITE)
         win.title("Form Event")
@@ -439,10 +485,12 @@ class JEventApp:
         strip.pack(anchor="w")
 
         def mini(parent, text, command, fg):
+            """Tombol teks kecil untuk thumbnail."""
             return tk.Button(parent, text=text, command=command, relief="flat", bd=0, bg=WHITE, fg=fg,
                              font=font(9, True), cursor="hand2", padx=2)
 
         def refresh():
+            """Gambar ulang daftar thumbnail gambar."""
             for w in strip.winfo_children():
                 w.destroy()
             if not images:
@@ -459,6 +507,7 @@ class JEventApp:
                     mini(row, "★", lambda i=i: set_cover(i), "#E0A100").pack(side="right")
 
         def add():
+            """Tambah gambar baru (maks. MAX_IMAGES)."""
             picked = [p for p in filedialog.askopenfilenames(parent=win, title="Pilih Gambar Event", filetypes=[
                 ("File Gambar", "*.png *.jpg *.jpeg *.gif *.webp")]) if p not in images]
             room = MAX_IMAGES - len(images)
@@ -468,10 +517,12 @@ class JEventApp:
             refresh()
 
         def drop(i):
+            """Buang gambar ke-i."""
             images.pop(i)
             refresh()
 
         def set_cover(i):
+            """Jadikan gambar ke-i sebagai cover."""
             images.insert(0, images.pop(i))
             refresh()
 
@@ -479,6 +530,7 @@ class JEventApp:
         refresh()
 
         def save():
+            """Validasi, salin gambar baru ke assets/images, lalu simpan event."""
             data = {k: (w.get("1.0", "end") if isinstance(w, tk.Text) else w.get()).strip()
                     for k, w in widgets.items()}
             copied, final = [], []

@@ -4,7 +4,10 @@ from components.theme import WHITE, LINE, MUTED, label, badge, poster_view, tang
 
 
 class EventCard(tk.Frame):
+    """Widget kartu untuk menampilkan ringkasan satu event."""
+
     def __init__(self, master, event, on_detail=None):
+        """Bangun kartu dari dictionary `event`; `on_detail(event)` dipanggil saat kartu diklik."""
         super().__init__(master, bg=WHITE, padx=14, pady=12, highlightbackground=LINE,
                          highlightthickness=1, cursor="hand2" if on_detail else "")
         poster_view(self, event.get("poster"), (120, 92), fit=True).pack(side="left", padx=(0, 14))
@@ -24,6 +27,7 @@ class EventCard(tk.Frame):
             self._bind_click(self, lambda e: on_detail(event))
 
     def _bind_click(self, widget, handler):
+        """Pasang handler klik ke widget dan seluruh anak-anaknya."""
         widget.bind("<Button-1>", handler)
         for child in widget.winfo_children():
             self._bind_click(child, handler)

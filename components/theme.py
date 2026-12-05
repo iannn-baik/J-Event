@@ -1,8 +1,8 @@
 """Tema (warna, font) dan widget bantu yang dipakai bersama di seluruh aplikasi."""
-import tkinter as tk
-from datetime import datetime
-from pathlib import Path
-from PIL import Image, ImageOps, ImageTk
+import tkinter as tk                              # library GUI bawaan Python
+from datetime import datetime                     # parsing tanggal untuk format tampilan
+from pathlib import Path                          # pengecekan keberadaan file gambar
+from PIL import Image, ImageOps, ImageTk          # Pillow: membuka, memotong, dan menampilkan gambar
 
 RED, DARK_RED, PINK = "#C62828", "#8E1B1B", "#FCE4E4"
 BG, WHITE, DARK, MUTED, LINE = "#F6F3F0", "#FFFFFF", "#222222", "#7A7A7A", "#E7E2DD"
@@ -15,10 +15,12 @@ BULAN = ["", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt
 
 
 def font(size=10, bold=False):
+    """Tuple font standar aplikasi."""
     return ("Segoe UI", size, "bold" if bold else "normal")
 
 
 def label(parent, text="", size=10, bold=False, fg=DARK, bg=BG, **kw):
+    """Label teks dengan font tema; **kw diteruskan ke tk.Label."""
     return tk.Label(parent, text=text, fg=fg, bg=bg, font=font(size, bold), **kw)
 
 
@@ -37,11 +39,13 @@ def button(parent, text, command, kind="primary", **kw):
 
 
 def entry(parent, **kw):
+    """Kolom input satu baris bergaya tema."""
     return tk.Entry(parent, relief="flat", bg=WHITE, fg=DARK, font=font(10), highlightthickness=1,
                     highlightbackground=LINE, highlightcolor=RED, insertbackground=DARK, **kw)
 
 
 def badge(parent, status):
+    """Label kecil berwarna sesuai status event."""
     return tk.Label(parent, text=status, bg=STATUS_COLOR.get(status, MUTED), fg=WHITE,
                     font=font(8, True), padx=8, pady=1)
 
@@ -56,6 +60,7 @@ def tanggal_id(text):
 
 
 def is_image(path):
+    """True jika file dapat dibuka sebagai gambar yang valid."""
     try:
         with Image.open(path) as img:
             img.verify()
@@ -68,7 +73,8 @@ def load_image(path, size, fit=False):
     """PhotoImage dari file gambar (fit=True memotong agar pas ukuran), atau None."""
     try:
         if path and Path(path).exists():
-            img = Image.open(path).convert("RGBA")
+            with Image.open(path) as src:
+                img = src.convert("RGBA")
             if fit:
                 img = ImageOps.fit(img, size)
             else:
